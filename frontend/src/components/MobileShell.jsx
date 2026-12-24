@@ -6,7 +6,7 @@ export function MobileShell({ theme = 'classic', children }) {
       style={{ backgroundColor: 'var(--desktop-backdrop)' }}
     >
       <div
-        className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col shadow-xl transition-colors duration-300"
+        className="safe-pt relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col shadow-xl transition-colors duration-300"
         style={{
           backgroundColor: 'var(--bg-primary)',
           color: 'var(--text-primary)',

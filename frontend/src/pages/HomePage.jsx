@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { InstallPrompt } from '../components/InstallPrompt';
 import { MobileShell } from '../components/MobileShell';
 import { getShortAddress } from '../utils/format';
 
@@ -289,6 +290,8 @@ export function HomePage() {
           <span>Вход для персонала</span>
         </Link>
       </footer>
+
+      <InstallPrompt />
     </MobileShell>
   );
 }

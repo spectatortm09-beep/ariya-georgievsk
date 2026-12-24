@@ -403,7 +403,7 @@ export function StaffPage() {
   return (
     <div className="min-h-screen bg-[#F4F2EF] text-[#1F1F1E]">
       {/* Верхняя строка шапки (скроллится, не съедает экран телефона) */}
-      <div className="border-b border-[#96918A]/25 bg-white">
+      <div className="safe-pt border-b border-[#96918A]/25 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link

@@ -1,0 +1,20 @@
+[Unit]
+Description=Gunicorn for Ariya Georgievsk (ariya-georgievsk.makreev.ru)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/ariya-georgievsk/backend
+EnvironmentFile=/var/www/ariya-georgievsk/backend/.env
+ExecStart=/var/www/ariya-georgievsk/backend/.venv/bin/gunicorn \
+    --workers 3 \
+    --bind unix:/run/ariya-georgievsk/gunicorn.sock \
+    --timeout 60 \
+    config.wsgi:application
+RuntimeDirectory=ariya-georgievsk
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -54,4 +54,6 @@ jobs:
           command_timeout: 3m
           script_stop: true
           script: |
+            cd /var/www/ariya-georgievsk
+            git pull --ff-only origin main
             bash /var/www/ariya-georgievsk/deploy/update.sh --skip-frontend

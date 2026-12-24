@@ -11,7 +11,6 @@ from .models import (
     MenuOption,
     MenuOptionGroup,
     Order,
-    OrderPushSubscription,
     StaffProfile,
     WaiterCall,
 )
@@ -136,12 +135,6 @@ class WaiterCallAdmin(admin.ModelAdmin):
             return '—'
         mins, secs = divmod(seconds, 60)
         return f'{mins} мин {secs:02d} с' if mins else f'{secs} с'
-
-
-@admin.register(OrderPushSubscription)
-class OrderPushSubscriptionAdmin(admin.ModelAdmin):
-    list_display = ('id', 'order', 'created_at')
-    readonly_fields = ('created_at', 'endpoint', 'p256dh', 'auth')
 
 
 class StaffProfileInline(admin.StackedInline):

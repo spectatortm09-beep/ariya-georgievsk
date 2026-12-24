@@ -92,17 +92,6 @@ export const api = {
     return request(`/api/orders/${orderId}/`);
   },
 
-  getVapidPublicKey() {
-    return request('/api/push/vapid-public-key/');
-  },
-
-  subscribeOrderPush(orderId, subscription) {
-    return request(`/api/orders/${orderId}/subscribe-push/`, {
-      method: 'POST',
-      body: JSON.stringify(subscription),
-    });
-  },
-
   callWaiter(payload) {
     return request('/api/waiter-call/', {
       method: 'POST',

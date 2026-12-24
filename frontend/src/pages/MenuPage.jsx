@@ -17,6 +17,7 @@ import { ItemDetailSheet } from '../components/ItemDetailSheet';
 import { MenuItemCard } from '../components/MenuItemCard';
 import { MenuQuickActions } from '../components/MenuQuickActions';
 import { MobileShell } from '../components/MobileShell';
+import { PushSubscribeCard } from '../components/PushSubscribeCard';
 import { formatPrice, getShortAddress, pluralizeItems } from '../utils/format';
 
 const STATUS_BADGE = {
@@ -374,6 +375,10 @@ export function MenuPage() {
             <Clock className="h-4 w-4 shrink-0" />
             <span className="whitespace-pre-line text-center leading-snug">{statusInfo.label}</span>
           </div>
+
+          {createdOrder.status !== 'completed' && createdOrder.status !== 'canceled' && (
+            <PushSubscribeCard orderId={createdOrder.id} />
+          )}
 
           <div
             className="mt-6 w-full rounded-3xl p-5 text-left shadow-card animate-fade-up"

@@ -306,6 +306,33 @@ class Order(models.Model):
         return f'Заказ #{self.display_number} • {self.cafe.name} • {target}'
 
 
+class OrderPushSubscription(models.Model):
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.CASCADE,
+        related_name='push_subscriptions',
+        verbose_name='Заказ',
+    )
+    endpoint = models.TextField('Endpoint')
+    p256dh = models.CharField('Ключ p256dh', max_length=255)
+    auth = models.CharField('Ключ auth', max_length=255)
+    created_at = models.DateTimeField('Создана', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Push-подписка на заказ'
+        verbose_name_plural = 'Push-подписки на заказы'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['order', 'endpoint'],
+                name='unique_order_push_endpoint',
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f'Push для заказа #{self.order.display_number}'
+
+
 class WaiterCall(models.Model):
     cafe = models.ForeignKey(
         Cafe,

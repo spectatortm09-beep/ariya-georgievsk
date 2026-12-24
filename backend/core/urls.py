@@ -18,6 +18,7 @@ from .views import (
     ManageStopListToggleView,
     MenuView,
     OrderCreateView,
+    OrderPushSubscribeView,
     PublicOrderDetailView,
     StaffLoginView,
     StaffLogoutView,
@@ -26,6 +27,7 @@ from .views import (
     StaffOrderStatusUpdateView,
     StaffWaiterCallListView,
     StaffWaiterCallResolveView,
+    VapidPublicKeyView,
     WaiterCallCreateView,
 )
 
@@ -35,6 +37,8 @@ urlpatterns = [
     path('menu/', MenuView.as_view(), name='menu'),
     path('orders/', OrderCreateView.as_view(), name='order-create'),
     path('orders/<int:order_id>/', PublicOrderDetailView.as_view(), name='order-detail'),
+    path('orders/<int:order_id>/subscribe-push/', OrderPushSubscribeView.as_view(), name='order-push-subscribe'),
+    path('push/vapid-public-key/', VapidPublicKeyView.as_view(), name='vapid-public-key'),
     path('waiter-call/', WaiterCallCreateView.as_view(), name='waiter-call'),
     # Staff endpoints
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),

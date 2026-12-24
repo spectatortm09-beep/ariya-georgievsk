@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -8,7 +9,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Cafe, CafeStopList, Category, MenuItem, MenuOption, MenuOptionGroup, Order, WaiterCall
+from .models import Cafe, CafeStopList, Category, MenuItem, MenuOption, MenuOptionGroup, Order, OrderPushSubscription, WaiterCall
 from .serializers import (
     CafeSerializer,
     CategorySerializer,
@@ -25,6 +26,7 @@ from .serializers import (
 )
 from .services.excel_menu import export_cafe_menu_to_xlsx, import_cafe_menu_from_xlsx
 from .services.telegram import TelegramNotifier
+from .services.webpush import WebPushNotifier
 
 
 class IsStaffMember(permissions.BasePermission):
@@ -117,6 +119,54 @@ class PublicOrderDetailView(APIView):
     def get(self, request, order_id: int):
         order = get_object_or_404(Order.objects.select_related('cafe'), id=order_id)
         return Response(PublicOrderSerializer(order).data)
+
+
+class VapidPublicKeyView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        public_key = (getattr(settings, 'VAPID_PUBLIC_KEY', '') or '').strip()
+        if not public_key:
+            return Response(
+                {'detail': 'Web Push не настроен на сервере.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({'public_key': public_key})
+
+
+class OrderPushSubscribeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, order_id: int):
+        order = get_object_or_404(Order, id=order_id)
+        endpoint = (request.data.get('endpoint') or '').strip()
+        keys = request.data.get('keys') or {}
+        p256dh = (keys.get('p256dh') or '').strip()
+        auth = (keys.get('auth') or '').strip()
+
+        if not endpoint or not p256dh or not auth:
+            return Response(
+                {'detail': 'Некорректные данные подписки (нужны endpoint, keys.p256dh, keys.auth).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sub, created = OrderPushSubscription.objects.update_or_create(
+            order=order,
+            endpoint=endpoint,
+            defaults={
+                'p256dh': p256dh,
+                'auth': auth,
+            },
+        )
+        return Response(
+            {
+                'id': sub.id,
+                'order_id': order.id,
+                'subscribed': True,
+                'created': created,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class WaiterCallCreateView(APIView):
@@ -718,4 +768,5 @@ class StaffOrderStatusUpdateView(APIView):
             update_fields.append('canceled_at')
 
         order.save(update_fields=update_fields)
+        WebPushNotifier.notify_status_change(order)
         return Response(StaffOrderSerializer(order).data)

@@ -3,7 +3,7 @@ import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
 
 self.skipWaiting();
 clientsClaim();
@@ -19,43 +19,33 @@ registerRoute(
   }),
 );
 
-// Заказы, вызовы официанта, авторизация, push-подписки и управление — строго NetworkOnly
-registerRoute(
-  ({ url, request }) =>
-    request.method !== 'GET' ||
-    url.pathname.startsWith('/api/orders/') ||
-    url.pathname.startsWith('/api/waiter-call/') ||
-    url.pathname.startsWith('/api/staff/') ||
-    url.pathname.startsWith('/api/manage/') ||
-    url.pathname.startsWith('/api/push/'),
-  new NetworkOnly(),
-);
-
-// Меню и список кофеен — NetworkFirst (сначала свежие данные, офлайн — из кэша)
+// Меню и список кофеен — NetworkFirst (быстрый таймаут 2 сек, офлайн — из кэша)
 registerRoute(
   ({ url, request }) =>
     request.method === 'GET' &&
-    (url.pathname.startsWith('/api/menu/') || url.pathname.startsWith('/api/cafes/')),
+    (url.pathname === '/api/menu/' || url.pathname === '/api/cafes/'),
   new NetworkFirst({
     cacheName: 'ariya-api-menu',
-    networkTimeoutSeconds: 4,
+    networkTimeoutSeconds: 2,
     plugins: [
       new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 }),
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
+      new CacheableResponsePlugin({ statuses: [200] }),
     ],
   }),
+  'GET',
 );
 
-// Картинки блюд (/media/menu/) — StaleWhileRevalidate
+// Картинки блюд (/media/menu/) — StaleWhileRevalidate (мгновенно из кэша + обновление в фоне)
 registerRoute(
-  ({ url, request }) => request.method === 'GET' && url.pathname.startsWith('/media/menu/'),
+  ({ url }) => url.pathname.startsWith('/media/menu/'),
   new StaleWhileRevalidate({
     cacheName: 'ariya-media-menu',
     plugins: [
       new ExpirationPlugin({ maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 14 }),
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
+      new CacheableResponsePlugin({ statuses: [200] }),
     ],
   }),
+  'GET',
 );
 
 // Google Fonts — CacheFirst
@@ -70,6 +60,7 @@ registerRoute(
       new CacheableResponsePlugin({ statuses: [0, 200] }),
     ],
   }),
+  'GET',
 );
 
 // ============================================================

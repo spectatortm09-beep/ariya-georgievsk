@@ -205,12 +205,28 @@ export function StaffPage() {
     }
   }, [effectiveCafeFilter]);
 
-  // Автоматический short polling каждые 5 секунд
+  // Автоматический short polling каждые 3 секунды (не долбит сервер при свёрнутой вкладке)
   useEffect(() => {
-    if (!user) return;
+    if (!user) return undefined;
     fetchOrders();
-    const interval = setInterval(() => fetchOrders({ silent: true }), 5000);
-    return () => clearInterval(interval);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchOrders({ silent: true });
+      }
+    }, 3000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchOrders({ silent: true });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [user, fetchOrders]);
 
   const handleLogin = async (e) => {
@@ -425,7 +441,7 @@ export function StaffPage() {
                 )}
               </div>
               <p className="hidden text-xs font-medium text-[#625F59] sm:block">
-                Автообновление каждые 5 сек
+                Автообновление каждые 3 сек
                 {lastUpdated ? ` • обновлено ${lastUpdated.toLocaleTimeString('ru-RU')}` : ''}
               </p>
             </div>

@@ -121,7 +121,7 @@ export function MenuPage() {
     if (!createdOrder) return;
     if (createdOrder.status === 'completed' || createdOrder.status === 'canceled') return;
 
-    const timer = setInterval(async () => {
+    const pollStatus = async () => {
       try {
         const fresh = await api.getOrder(createdOrder.id);
         setCreatedOrder(fresh);
@@ -129,9 +129,25 @@ export function MenuPage() {
       } catch {
         // ignore transient errors
       }
-    }, 8000);
+    };
 
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pollStatus();
+      }
+    }, 6000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        pollStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [createdOrder]);
 
   // Подсветка активной категории при прокрутке

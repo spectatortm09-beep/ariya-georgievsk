@@ -151,10 +151,23 @@ export function ActiveOrderBar({ cafeId = null, liftAboveCart = false, onOpenOrd
     };
 
     pollAll();
-    const timer = setInterval(pollAll, 8000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pollAll();
+      }
+    }, 6000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        pollAll();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [hasPending, orders.length]);
 

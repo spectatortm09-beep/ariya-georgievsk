@@ -17,6 +17,7 @@ class Cafe(models.Model):
         choices=ThemeSlug.choices,
         default=ThemeSlug.CLASSIC,
     )
+    working_days = models.CharField('Дни работы', max_length=100, default='Ежедневно')
     working_hours = models.CharField('График работы', max_length=120, default='08:00 — 22:00')
     phone = models.CharField('Телефон', max_length=40, blank=True)
     map_link = models.URLField('Ссылка на карты', blank=True)

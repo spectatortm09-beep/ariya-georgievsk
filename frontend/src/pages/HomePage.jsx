@@ -206,7 +206,7 @@ export function HomePage() {
                     <div className="flex items-center gap-2.5">
                       <Clock className="h-4 w-4 shrink-0" style={{ color: style.secondary }} />
                       <span className="font-medium">
-                        Ежедневно {cafe.working_hours} • {cafe.tables_count} столов
+                        {cafe.working_days || 'Ежедневно'} {cafe.working_hours} • {cafe.tables_count} столов
                       </span>
                     </div>
                   </div>

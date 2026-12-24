@@ -29,6 +29,43 @@ const CAFE_BADGE = {
   loft: { label: 'Калинина', bar: '#873523', bg: 'rgba(135, 53, 35, 0.12)', text: '#873523' },
 };
 
+const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+function parseWorkingDays(text = '') {
+  const raw = (text || '').trim().toLowerCase();
+  if (!raw || raw.includes('ежедневно')) return [...WEEKDAYS];
+  const selected = new Set();
+  const rangeMatch = raw.match(/(пн|вт|ср|чт|пт|сб|вс)\s*[–—-]\s*(пн|вт|ср|чт|пт|сб|вс)/g);
+  if (rangeMatch) {
+    rangeMatch.forEach((part) => {
+      const m = part.match(/(пн|вт|ср|чт|пт|сб|вс)\s*[–—-]\s*(пн|вт|ср|чт|пт|сб|вс)/);
+      if (m) {
+        const start = WEEKDAYS.findIndex((d) => d.toLowerCase() === m[1]);
+        const end = WEEKDAYS.findIndex((d) => d.toLowerCase() === m[2]);
+        if (start >= 0 && end >= 0 && start <= end) {
+          for (let i = start; i <= end; i += 1) selected.add(WEEKDAYS[i]);
+        }
+      }
+    });
+  }
+  WEEKDAYS.forEach((d) => {
+    if (raw.includes(d.toLowerCase())) selected.add(d);
+  });
+  return WEEKDAYS.filter((d) => selected.has(d));
+}
+
+function formatWorkingDays(days = []) {
+  const ordered = WEEKDAYS.filter((d) => days.includes(d));
+  if (ordered.length === 7) return 'Ежедневно';
+  if (ordered.length === 0) return 'По расписанию';
+  const indices = ordered.map((d) => WEEKDAYS.indexOf(d));
+  const isContiguous = indices.every((val, i) => i === 0 || val === indices[i - 1] + 1);
+  if (isContiguous && indices.length >= 3) {
+    return `${ordered[0]}–${ordered[ordered.length - 1]}`;
+  }
+  return ordered.join(', ');
+}
+
 const EMPTY_ITEM_FORM = {
   id: null,
   name: '',
@@ -364,6 +401,7 @@ export function ManagePage() {
         name: draft.name,
         address: draft.address,
         concept_subtitle: draft.concept_subtitle,
+        working_days: draft.working_days || 'Ежедневно',
         working_hours: draft.working_hours,
         phone: draft.phone,
         tables_count: Number(draft.tables_count) || 1,
@@ -891,7 +929,7 @@ export function ManagePage() {
                         onChange={(v) => updateCafeField(cafe.id, 'concept_subtitle', v)}
                       />
                       <Field
-                        label="График работы"
+                        label="График работы (часы)"
                         value={draft.working_hours || ''}
                         onChange={(v) => updateCafeField(cafe.id, 'working_hours', v)}
                       />
@@ -900,6 +938,56 @@ export function ManagePage() {
                         value={draft.phone || ''}
                         onChange={(v) => updateCafeField(cafe.id, 'phone', v)}
                       />
+                    </div>
+
+                    {/* Выбор дней недели работы заведения */}
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <label className="text-xs font-semibold text-[#625F59]">Дни работы</label>
+                        <span className="text-xs font-bold text-[#3E2B45]">
+                          {draft.working_days || 'Ежедневно'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {WEEKDAYS.map((day) => {
+                          const selectedDays = parseWorkingDays(draft.working_days);
+                          const active = selectedDays.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() => {
+                                const nextDays = active
+                                  ? selectedDays.filter((d) => d !== day)
+                                  : [...selectedDays, day];
+                                updateCafeField(cafe.id, 'working_days', formatWorkingDays(nextDays));
+                              }}
+                              className="btn-press flex h-9 min-w-[40px] items-center justify-center rounded-xl px-2.5 text-xs font-bold"
+                              style={
+                                active
+                                  ? { backgroundColor: badge.bar, color: '#FFFFFF' }
+                                  : {
+                                      backgroundColor: '#FAF6F0',
+                                      color: '#625F59',
+                                      border: '1px solid rgba(150, 145, 138, 0.4)',
+                                    }
+                              }
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => updateCafeField(cafe.id, 'working_days', 'Ежедневно')}
+                          className="btn-press flex h-9 items-center justify-center rounded-xl border border-[#96918A]/40 bg-white px-3 text-xs font-semibold text-[#3E2B45]"
+                        >
+                          Все дни
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field
                         label="Количество столов"
                         type="number"

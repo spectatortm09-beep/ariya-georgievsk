@@ -2,49 +2,70 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, X, XCircle } from 'lucide-react';
 import { api } from '../api/client';
 
-export const ACTIVE_ORDER_STORAGE_KEY = 'ariya_active_order';
+export const ACTIVE_ORDERS_STORAGE_KEY = 'ariya_active_orders';
+const LEGACY_STORAGE_KEY = 'ariya_active_order';
+const MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+function readStoredOrders() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_ORDERS_STORAGE_KEY);
+    let list = [];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } else {
+      // Подхватываем старый одиночный ключ, если остался
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        if (legacy?.id) list = [legacy];
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
+    }
+
+    const fresh = list.filter(
+      (item) => item?.id && (!item.savedAt || Date.now() - item.savedAt <= MAX_AGE_MS),
+    );
+    if (fresh.length !== list.length) {
+      localStorage.setItem(ACTIVE_ORDERS_STORAGE_KEY, JSON.stringify(fresh));
+    }
+    return fresh;
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredOrders(list) {
+  try {
+    localStorage.setItem(ACTIVE_ORDERS_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function saveActiveOrder(order) {
   if (!order?.id) return;
-  try {
-    localStorage.setItem(
-      ACTIVE_ORDER_STORAGE_KEY,
-      JSON.stringify({
-        id: order.id,
-        cafeId: order.cafe_id,
-        displayNumber: order.display_number || String(order.id),
-        status: order.status || 'new',
-        savedAt: Date.now(),
-      }),
-    );
-  } catch {
-    // ignore storage errors
+  const list = readStoredOrders();
+  const entry = {
+    id: order.id,
+    cafeId: order.cafe_id,
+    displayNumber: order.display_number || String(order.id),
+    status: order.status || 'new',
+    savedAt: Date.now(),
+  };
+  const idx = list.findIndex((item) => item.id === order.id);
+  if (idx >= 0) {
+    entry.savedAt = list[idx].savedAt || entry.savedAt;
+    list[idx] = entry;
+  } else {
+    list.unshift(entry);
   }
+  writeStoredOrders(list.slice(0, 10));
 }
 
-export function clearActiveOrder() {
-  try {
-    localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function readStoredOrder() {
-  try {
-    const raw = localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.id) return null;
-    // Автоматически забываем заказ старше 6 часов
-    if (parsed.savedAt && Date.now() - parsed.savedAt > 6 * 60 * 60 * 1000) {
-      localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
+export function removeActiveOrder(orderId) {
+  const next = readStoredOrders().filter((item) => item.id !== orderId);
+  writeStoredOrders(next);
 }
 
 const STATUS_STYLE = {
@@ -71,10 +92,10 @@ const STATUS_STYLE = {
 };
 
 export function ActiveOrderBar({ cafeId = null, liftAboveCart = false, onOpenOrder }) {
-  const [order, setOrder] = useState(readStoredOrder);
+  const [orders, setOrders] = useState(readStoredOrders);
 
   useEffect(() => {
-    const syncFromStorage = () => setOrder(readStoredOrder());
+    const syncFromStorage = () => setOrders(readStoredOrders());
     window.addEventListener('storage', syncFromStorage);
     window.addEventListener('ariya-active-order-changed', syncFromStorage);
     return () => {
@@ -83,101 +104,126 @@ export function ActiveOrderBar({ cafeId = null, liftAboveCart = false, onOpenOrd
     };
   }, []);
 
+  // Один интервал на все активные заказы
+  const hasPending = orders.some(
+    (o) => o.status !== 'completed' && o.status !== 'canceled',
+  );
+
   useEffect(() => {
-    if (!order?.id) return undefined;
-    if (order.status === 'completed' || order.status === 'canceled') return undefined;
+    if (!hasPending) return undefined;
 
     let active = true;
-    const poll = async () => {
-      try {
-        const fresh = await api.getOrder(order.id);
-        if (!active) return;
-        const next = {
-          id: fresh.id,
-          cafeId: fresh.cafe_id,
-          displayNumber: fresh.display_number || String(fresh.id),
-          status: fresh.status,
-          savedAt: order.savedAt || Date.now(),
-        };
-        setOrder(next);
-        try {
-          localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-      } catch (err) {
-        if (err.status === 404 && active) {
-          clearActiveOrder();
-          setOrder(null);
-        }
-      }
+    const pollAll = async () => {
+      const current = readStoredOrders();
+      const pending = current.filter(
+        (o) => o.status !== 'completed' && o.status !== 'canceled',
+      );
+      if (pending.length === 0) return;
+
+      const updatedById = {};
+      const missingIds = new Set();
+
+      await Promise.all(
+        pending.map(async (item) => {
+          try {
+            const fresh = await api.getOrder(item.id);
+            updatedById[item.id] = {
+              id: fresh.id,
+              cafeId: fresh.cafe_id,
+              displayNumber: fresh.display_number || String(fresh.id),
+              status: fresh.status,
+              savedAt: item.savedAt || Date.now(),
+            };
+          } catch (err) {
+            if (err.status === 404) {
+              missingIds.add(item.id);
+            }
+          }
+        }),
+      );
+
+      if (!active) return;
+      const next = current
+        .filter((item) => !missingIds.has(item.id))
+        .map((item) => updatedById[item.id] || item);
+      writeStoredOrders(next);
+      setOrders(next);
     };
 
-    poll();
-    const timer = setInterval(poll, 8000);
+    pollAll();
+    const timer = setInterval(pollAll, 8000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [order?.id, order?.status, order?.savedAt]);
+  }, [hasPending, orders.length]);
 
-  if (!order) return null;
-  if (cafeId && Number(order.cafeId) !== Number(cafeId)) return null;
+  const visibleOrders = cafeId
+    ? orders.filter((o) => Number(o.cafeId) === Number(cafeId))
+    : orders;
 
-  const meta = STATUS_STYLE[order.status] || STATUS_STYLE.new;
-  const Icon = meta.icon;
+  if (visibleOrders.length === 0) return null;
 
-  const handleDismiss = (e) => {
+  const handleDismiss = (e, orderId) => {
     e.stopPropagation();
-    clearActiveOrder();
-    setOrder(null);
+    removeActiveOrder(orderId);
+    setOrders((prev) => prev.filter((item) => item.id !== orderId));
   };
 
-  const handleClick = async () => {
+  const handleClick = async (orderId) => {
     if (!onOpenOrder) return;
     try {
-      const fresh = await api.getOrder(order.id);
+      const fresh = await api.getOrder(orderId);
       onOpenOrder(fresh);
     } catch {
-      clearActiveOrder();
-      setOrder(null);
+      removeActiveOrder(orderId);
+      setOrders((prev) => prev.filter((item) => item.id !== orderId));
     }
   };
 
   return (
     <div
-      className={`pointer-events-none fixed left-0 right-0 z-40 flex justify-center px-4 animate-cart-in ${
-        liftAboveCart ? 'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom))+64px)]' : 'safe-bottom-offset'
+      className={`pointer-events-none fixed left-0 right-0 z-40 flex flex-col items-center gap-1.5 px-4 ${
+        liftAboveCart
+          ? 'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom))+64px)]'
+          : 'safe-bottom-offset'
       }`}
     >
-      <div
-        role={onOpenOrder ? 'button' : undefined}
-        tabIndex={onOpenOrder ? 0 : undefined}
-        onClick={onOpenOrder ? handleClick : undefined}
-        className={`pointer-events-auto flex h-12 w-full max-w-[448px] items-center justify-between gap-2 rounded-2xl px-3.5 text-white shadow-float transition ${
-          onOpenOrder ? 'cursor-pointer active:scale-[0.98]' : ''
-        }`}
-        style={{ backgroundColor: meta.bg }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Icon className="h-4 w-4 shrink-0" />
-          <span className="truncate text-sm font-extrabold">
-            Заказ #{order.displayNumber}
-          </span>
-          <span className="truncate text-xs font-semibold text-white/90">
-            • {meta.label}
-          </span>
-        </div>
+      {visibleOrders.slice(0, 3).map((order) => {
+        const meta = STATUS_STYLE[order.status] || STATUS_STYLE.new;
+        const Icon = meta.icon;
+        return (
+          <div
+            key={order.id}
+            role={onOpenOrder ? 'button' : undefined}
+            tabIndex={onOpenOrder ? 0 : undefined}
+            onClick={onOpenOrder ? () => handleClick(order.id) : undefined}
+            className={`pointer-events-auto flex h-11 w-full max-w-[448px] items-center justify-between gap-2 rounded-2xl px-3.5 text-white shadow-float animate-cart-in transition ${
+              onOpenOrder ? 'cursor-pointer active:scale-[0.98]' : ''
+            }`}
+            style={{ backgroundColor: meta.bg }}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate text-sm font-extrabold">
+                Заказ #{order.displayNumber}
+              </span>
+              <span className="truncate text-xs font-semibold text-white/90">
+                • {meta.label}
+              </span>
+            </div>
 
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label="Скрыть статус заказа"
-          className="btn-press flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white hover:bg-white/30"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={(e) => handleDismiss(e, order.id)}
+              aria-label={`Скрыть статус заказа #${order.displayNumber}`}
+              className="btn-press flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white hover:bg-white/30"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

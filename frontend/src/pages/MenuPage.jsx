@@ -556,7 +556,7 @@ export function MenuPage() {
               </div>
               {activeCafe?.working_hours && (
                 <div className="mt-0.5 pl-[22px] text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                  Ежедневно {activeCafe.working_hours}
+                  {activeCafe.working_days || 'Ежедневно'} {activeCafe.working_hours}
                 </div>
               )}
             </div>

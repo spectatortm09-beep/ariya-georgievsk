@@ -11,12 +11,13 @@ function isStandaloneMode() {
   );
 }
 
-function isIosSafari() {
+function isIosDevice() {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
-  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS/.test(ua);
-  return isIos && isSafari;
+  return (
+    /iPad|iPhone|iPod/.test(ua) ||
+    (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1)
+  );
 }
 
 export function InstallPrompt() {
@@ -32,7 +33,7 @@ export function InstallPrompt() {
       // ignore storage errors
     }
 
-    if (isIosSafari()) {
+    if (isIosDevice()) {
       setPlatform('ios');
       setVisible(true);
       return undefined;

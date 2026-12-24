@@ -58,7 +58,13 @@ body {
 }
 
 .safe-pt {
-  padding-top: env(safe-area-inset-top);
+  padding-top: 0;
+}
+
+@media (display-mode: standalone) {
+  .safe-pt {
+    padding-top: env(safe-area-inset-top);
+  }
 }
 
 .safe-pb {

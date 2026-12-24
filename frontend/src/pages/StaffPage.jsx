@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api, getStaffToken, setStaffToken } from '../api/client';
+import { InstallPrompt } from '../components/InstallPrompt';
 import {
   formatClockTime,
   formatDuration,
@@ -978,6 +979,8 @@ export function StaffPage() {
           </div>
         )}
       </main>
+
+      <InstallPrompt />
     </div>
   );
 }

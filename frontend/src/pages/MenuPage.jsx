@@ -11,6 +11,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { ActiveOrderBar, saveActiveOrder } from '../components/ActiveOrderBar';
 import { CartSheet } from '../components/CartSheet';
 import { ItemDetailSheet } from '../components/ItemDetailSheet';
 import { MenuItemCard } from '../components/MenuItemCard';
@@ -124,6 +125,7 @@ export function MenuPage() {
       try {
         const fresh = await api.getOrder(createdOrder.id);
         setCreatedOrder(fresh);
+        saveActiveOrder(fresh);
       } catch {
         // ignore transient errors
       }
@@ -328,6 +330,8 @@ export function MenuPage() {
     try {
       const order = await api.createOrder(payload);
       setCreatedOrder(order);
+      saveActiveOrder(order);
+      window.dispatchEvent(new Event('ariya-active-order-changed'));
       setCart({});
       setCartOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -716,6 +720,16 @@ export function MenuPage() {
           </button>
         </div>
       )}
+
+      {/* Плавающая плашка активного заказа внизу экрана */}
+      <ActiveOrderBar
+        cafeId={activeCafe?.id}
+        liftAboveCart={totalCount > 0}
+        onOpenOrder={(freshOrder) => {
+          setCreatedOrder(freshOrder);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
 
       {/* Bottom Sheet: детальная карточка блюда */}
       <ItemDetailSheet

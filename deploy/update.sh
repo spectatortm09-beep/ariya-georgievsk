@@ -13,6 +13,10 @@ cd "$APP_DIR/backend"
 ./.venv/bin/python manage.py migrate --noinput
 ./.venv/bin/python manage.py collectstatic --noinput
 
+echo "==> Fixing permissions for www-data..."
+sudo chown www-data:www-data "$APP_DIR/backend"
+sudo chown -R www-data:www-data "$APP_DIR/backend/db.sqlite3" "$APP_DIR/backend/media" "$APP_DIR/backend/staticfiles"
+
 echo "==> Building frontend..."
 cd "$APP_DIR/frontend"
 npm ci

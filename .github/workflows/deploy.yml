@@ -8,11 +8,12 @@ on:
 
 concurrency:
   group: deploy-ariya-georgievsk
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.0
@@ -21,6 +22,8 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 30s
+          command_timeout: 4m
           script_stop: true
           script: |
             bash /var/www/ariya-georgievsk/deploy/update.sh
